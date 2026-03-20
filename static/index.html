@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Terminal Bridge</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a1b26;
+    color: #c0caf5;
+    font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+    font-size: 14px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  #header {
+    background: #24283b;
+    padding: 8px 16px;
+    border-bottom: 1px solid #3b4261;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  #header h1 { font-size: 14px; font-weight: 600; color: #7aa2f7; }
+  #status {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: #f7768e;
+    color: #1a1b26;
+  }
+  #status.connected { background: #9ece6a; }
+  #session-input {
+    background: #1a1b26;
+    border: 1px solid #3b4261;
+    color: #c0caf5;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 12px;
+    width: 180px;
+  }
+  #connect-btn, #disconnect-btn {
+    background: #7aa2f7;
+    color: #1a1b26;
+    border: none;
+    padding: 4px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+  }
+  #disconnect-btn { background: #f7768e; }
+  #output {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 16px;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    line-height: 1.5;
+  }
+  #output .system { color: #e0af68; }
+  #output .user-input { color: #9ece6a; }
+  #output .terminal-output { color: #c0caf5; }
+  #input-bar {
+    display: flex;
+    border-top: 1px solid #3b4261;
+    background: #24283b;
+  }
+  #input-bar span {
+    padding: 10px 12px;
+    color: #9ece6a;
+    font-weight: bold;
+  }
+  #cmd-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: #c0caf5;
+    padding: 10px 8px;
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+  }
+</style>
+</head>
+<body>
+<div id="header">
+  <h1>Terminal Bridge</h1>
+  <span id="status">Disconnected</span>
+  <input id="session-input" type="text" placeholder="Session ID" value="web-default">
+  <button id="connect-btn" onclick="connect()">Connect</button>
+  <button id="disconnect-btn" onclick="disconnect()" style="display:none">Disconnect</button>
+</div>
+<div id="output"></div>
+<div id="input-bar">
+  <span>&gt;</span>
+  <input id="cmd-input" type="text" placeholder="Type command..." disabled
+         onkeydown="if(event.key==='Enter')sendCmd()">
+</div>
+
+<script>
+let ws = null;
+const output = document.getElementById('output');
+const cmdInput = document.getElementById('cmd-input');
+const statusEl = document.getElementById('status');
+const connectBtn = document.getElementById('connect-btn');
+const disconnectBtn = document.getElementById('disconnect-btn');
+const sessionInput = document.getElementById('session-input');
+
+function appendLine(text, cls) {
+  const div = document.createElement('div');
+  div.className = cls;
+  div.textContent = text;
+  output.appendChild(div);
+  output.scrollTop = output.scrollHeight;
+}
+
+function connect() {
+  const sid = sessionInput.value.trim() || 'web-default';
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws/${sid}`);
+
+  ws.onopen = () => {
+    statusEl.textContent = 'Connected';
+    statusEl.className = 'connected';
+    cmdInput.disabled = false;
+    cmdInput.focus();
+    connectBtn.style.display = 'none';
+    disconnectBtn.style.display = '';
+    appendLine(`Connected to session: ${sid}`, 'system');
+  };
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'output') {
+      appendLine(msg.text, 'terminal-output');
+    } else if (msg.type === 'system') {
+      appendLine(msg.text, 'system');
+    }
+  };
+
+  ws.onclose = () => {
+    statusEl.textContent = 'Disconnected';
+    statusEl.className = '';
+    cmdInput.disabled = true;
+    connectBtn.style.display = '';
+    disconnectBtn.style.display = 'none';
+    appendLine('Disconnected.', 'system');
+  };
+
+  ws.onerror = () => appendLine('WebSocket error.', 'system');
+}
+
+function disconnect() {
+  if (ws) {
+    ws.send(JSON.stringify({type: 'stop'}));
+    ws.close();
+    ws = null;
+  }
+}
+
+function sendCmd() {
+  const text = cmdInput.value.trim();
+  if (!text || !ws) return;
+  ws.send(JSON.stringify({type: 'input', text}));
+  appendLine(`> ${text}`, 'user-input');
+  cmdInput.value = '';
+}
+</script>
+</body>
+</html>

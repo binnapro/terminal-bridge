@@ -1,0 +1,27 @@
+[general]
+default_cli = "claude"
+default_cwd = "~"
+session_ttl_days = 7
+
+[claude]
+permission_mode = "auto"
+model = "opus"
+extra_args = []
+
+[tmux]
+poll_interval = 0.5
+debounce_timeout = 1.5
+session_prefix = "tb-"
+
+[telegram]
+enabled = true
+token_file = "~/.claude/channels/telegram-local/.env"
+allowed_users = []  # your Telegram user ID, e.g. [123456789]
+
+[web]
+enabled = true
+host = "127.0.0.1"
+port = 8765
+
+[wechat]
+enabled = false

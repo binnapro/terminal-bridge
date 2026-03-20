@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "terminal-bridge"
+version = "0.1.0"
+description = "Terminal-as-a-Service: remote control CLI sessions via Telegram, Web, or WeChat"
+requires-python = ">=3.11"
+dependencies = [
+    "python-telegram-bot>=21.0",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "websockets>=12.0",
+    "click>=8.1",
+    "tomli>=2.0; python_version < '3.11'",
+    "tomli-w>=1.0",
+    "jinja2>=3.1",
+]
+
+[project.optional-dependencies]
+wechat = ["itchat-uos>=1.5"]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+bridge = "terminal_bridge.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/terminal_bridge"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
